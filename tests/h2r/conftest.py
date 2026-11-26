@@ -64,9 +64,9 @@ def write_task(root, reference_hz=30., frames=4, mujoco_version=mujoco.__version
     (robot / 'compiled.json').write_text('{}')
     (robot / 'semantics.json').write_text(json.dumps({
         'joint_names': LAYOUT['joint_names'], 'joint_units': LAYOUT['joint_units'], 'body_names': ['hand'],
-        'joint_groups': {'wrist_translation': ['x'], 'wrist_rotation': ['yaw'], 'fingers': ['finger']},
-        'hands': {'right': {'wrist_body': 'hand', 'wrist_translation_joints': ['x'],
-                            'wrist_rotation_joints': ['yaw'], 'finger_joints': ['finger']}}}))
+        'joint_groups': {'arm': ['x', 'yaw'], 'fingers': ['finger']},
+        'hands': {'right': {'wrist_body': 'hand', 'arm_joints': ['x', 'yaw'],
+                            'finger_joints': ['finger']}}}))
     robot_io.seal_robot(robot, 'toy_hand', ['right'], mjcf='robot.xml', urdf='robot.urdf',
                         hand_urdfs={'right': 'robot.urdf'})
     (root / 'scene.xml').write_text(scene)

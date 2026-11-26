@@ -84,7 +84,11 @@ def solve(task, output):
                                        'frame_tasks_converged_threshold')})
         fingers = list(solver.robot_finger_joint_names.values())
         hand = package.semantics['hands'][side]
-        wrist_names = hand['wrist_translation_joints'] + hand['wrist_rotation_joints']
+        units = dict(zip(package.semantics['joint_names'], package.semantics['joint_units']))
+        wrist_names = hand['arm_joints']
+        if [units[name] for name in wrist_names] != ['m'] * 3 + ['rad'] * 3:
+            raise ValueError(f'FlashCHORD IK writes its free palm pose to three slides followed by three '
+                             f'hinges; the {side} arm is {dict((n, units[n]) for n in wrist_names)}')
         wrist_ids = [model.joint(name).qposadr[0] for name in wrist_names]
         state.qpos[:] = 0
         mujoco.mj_forward(model, state)

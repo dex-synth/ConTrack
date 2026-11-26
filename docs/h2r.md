@@ -32,7 +32,7 @@ bash scripts/h2r_ik_environments.sh /opt/h2r/contrack-ik
   --ik-python /opt/h2r/contrack-ik/ik/bin/python
 ```
 
-`h2r_io.load_task` 校验 task、demo、robot 的全部文件和身份；此前格式的 bundle／task 在此被拒绝（`Expected h2r-task-v1 in …`）。机器人按 `robot.name`、`robot.hands` 和 semantics 判断：IK 与接触槽映射目前只有 `sharpa_wave`，其他手型明确拒绝；腕关节、手指关节和腕 body 取自 semantics，手的集合取自 task，因此双手、仅右手、仅左手使用同一段代码。物体按 `demo.objects` 遍历：每个自由根取其根部件的参考位姿，每个 hinge 取 `position_rad`，固定根不占广义坐标；多物体、铰接物体和额外的固定支撑不需要分支。四个数据集的包结构相同，没有按数据集区分的读取或配方。
+`h2r_io.load_task` 校验 task、demo、robot 的全部文件和身份；此前格式的 bundle／task 在此被拒绝（`Expected h2r-task-v1 in …`）。机器人按 `robot.name`、`robot.hands` 和 semantics 判断：IK 与接触槽映射目前只有 `sharpa_wave`，其他手型明确拒绝；臂关节（`arm_joints`，按 `joint_units` 分为 slide／hinge，即布局中的腕平移／腕旋转组）、手指关节和腕 body 取自 semantics，手的集合取自 task，因此双手、仅右手、仅左手使用同一段代码。物体按 `demo.objects` 遍历：每个自由根取其根部件的参考位姿，每个 hinge 取 `position_rad`，固定根不占广义坐标；多物体、铰接物体和额外的固定支撑不需要分支。四个数据集的包结构相同，没有按数据集区分的读取或配方。
 
 task 的 `compiled.json` 记录编译它的 MuJoCo 版本。`prepare` 和训练要求它与运行时版本相同，训练还要求 prepared 由同一版本生成：旧版本编译的 task 在新版本中仍能载入，但带着旧版本的执行器等编译参数，因此明确拒绝，须使用 bench 为当前版本生成的 task 重新准备。共同 MJCF 的执行器须是每个关节一个、无延迟的位置输入（MuJoCo 4 的 `ctrladr`、`ctrlnum`、`input`、`delay` 逐项核对）。
 
@@ -40,7 +40,7 @@ task 的 `compiled.json` 记录编译它的 MuJoCo 版本。`prepare` 和训练�
 
 - 用原始 `MANO.forward()`／`AxisLayerFK` 从 `mano_quat`、`mano_trans`、`mano_shape`（`h2r-mano-v1`：平直平均手姿、绝对旋转、平移为腕位置）生成世界坐标中的关节位置和朝向。IK 需要 task 包不提供的 AxisLayerFK 关节朝向，因此保留原始解码器而不使用 `h2r_io.mano.decode`；`left_shapedirs_x_mirrored` 按加载器的同一规则处理，解码出的手部网格与 16 个 MANO 关节须与 task 的 `vertices_m`、`joints_m` 相差不超过 0.1 mm，否则拒绝。指尖目标是 FlashCHORD 配方自己的顶点（745、317、444／左手 445、556、673），对所有数据集相同，不是 task 的指尖顶点（744、320、443、554、671）；两者的最大距离记入 `ik/mano.json`。
 - 原样调用 `SharpaHandKinematics`：腕位置／朝向、五指尖位置／朝向及原始中间指节目标与权重全部保留。使用 DAQP、100 次最大迭代、200 Hz 内部迭代步长、1e-6 位置误差变化阈值、尺度 1.0，关闭 relative-frame tasks；保留原始首帧初始化和上一帧 warm start。参考时间轴不变，也不追加平滑、碰撞优化或另一套收敛条件。
-- 从 task 的 robot 包提取手部子树，添加原始 task sites，在 Pinocchio 自由腕上求解，然后用 FlashCHORD 的连续腕角转换映射为共同六关节腕。随机非零构型的 FK 和限位校验贯穿 Pinocchio／MuJoCo 边界。
+- 从 task 的 robot 包提取手部子树，添加原始 task sites，在 Pinocchio 自由腕上求解，然后用 FlashCHORD 的连续腕角转换映射为共同六关节腕；`arm_joints` 不是三个 slide 后接三个 hinge 时明确拒绝。随机非零构型的 FK 和限位校验贯穿 Pinocchio／MuJoCo 边界。
 - 将皮肤顶点按最近 MANO 指骨分成 15 个 segment，对每个部件表面计算 5 mm 阈值内的平均局部点（`--contact-distance=0.005`），再按原生 OR／有效点均值规则合并为 10 槽。固定 distal pad 归入 DP 槽，静态桌面不占 actor 的物体接触槽。
 - 使用共同 root＋hinge 广义坐标验证全部 part 的 FK。完整有限桌面、支撑、质量惯量、碰撞体、执行器和被动关节直接来自 task MJCF，不从示范重新拟合。task 的名义步长（300 Hz）不是训练步长：训练在方法侧模型中显式设置自己的物理步长，不修改封存 task。
 

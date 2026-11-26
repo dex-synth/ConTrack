@@ -49,22 +49,20 @@ def test_contact_distance_boundary_and_cli_default(monkeypatch):
 @pytest.mark.parametrize('hands', [('left',), ('right',), ('left', 'right')])
 def test_full_sharpa_layout_decodes_wrist_ranges(prepared, hands):
     names, bodies = [], []
-    groups = {'wrist_translation': [], 'wrist_rotation': [], 'fingers': []}
+    groups = {'arm': [], 'fingers': []}
     semantics = {'hands': {}, 'joint_groups': groups}
     for side in hands:
         fingers = [f'{side}_finger_{i}' for i in range(22)]
         translation = [f'{side}_{axis}_joint' for axis in ('x', 'y', 'z')]
-        rotation = [f'{side}_{axis}_joint' for axis in ('roll', 'pitch', 'yaw')]
+        rotation = [f'{side}_{axis}_joint' for axis in ('yaw', 'pitch', 'roll')]
         names.extend(translation + rotation + fingers)
-        groups['wrist_translation'].extend(translation)
-        groups['wrist_rotation'].extend(rotation)
+        groups['arm'].extend(translation + rotation)
         groups['fingers'].extend(fingers)
-        semantics['hands'][side] = {'wrist_translation_joints': translation, 'wrist_rotation_joints': rotation,
-                                    'finger_joints': fingers}
+        semantics['hands'][side] = {'arm_joints': translation + rotation, 'finger_joints': fingers}
         bodies.extend(f'{side}_{finger}_{suffix}' for finger in FINGERS
                       for suffix in ('PP', 'DP', 'elastomer', 'fingertip'))
     semantics.update(joint_names=names[::-1], body_names=bodies,
-                     joint_units=['m' if n in groups['wrist_translation'] else 'rad' for n in names[::-1]])
+                     joint_units=['m' if n.split('_')[1] in ('x', 'y', 'z') else 'rad' for n in names[::-1]])
     _, arrays = load_prepared(prepared)
     # The robot is judged by its name, hands and semantics; the object comes from the demo.
     task = SimpleNamespace(robot=SimpleNamespace(name='sharpa_wave', hands=hands, semantics=semantics),
@@ -79,7 +77,7 @@ def test_full_sharpa_layout_decodes_wrist_ranges(prepared, hands):
     targets = reference.targets(actions, torch.zeros(5))
     residuals = targets - torch.tensor(arrays['robot_q'][0], dtype=torch.float32)
     for side in hands:
-        for axes, scale in [(('x', 'y', 'z'), 2/30), (('roll', 'pitch', 'yaw'), 6.4/30)]:
+        for axes, scale in [(('x', 'y', 'z'), 2/30), (('yaw', 'pitch', 'roll'), 6.4/30)]:
             for axis in axes:
                 column = names.index(f'{side}_{axis}_joint')
                 torch.testing.assert_close(residuals[:, column], torch.tensor([-scale, -scale, 0., scale, scale]))

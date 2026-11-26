@@ -17,10 +17,17 @@ def make_layout(task):
     names = []
     for side in hands:
         hand = semantics['hands'][side]
-        names.extend(hand['wrist_translation_joints'] + hand['wrist_rotation_joints'] + hand['finger_joints'])
+        names.extend(hand['arm_joints'] + hand['finger_joints'])
     if len(set(names)) != len(names) or set(names) != set(semantics['joint_names']):
         raise ValueError('Incomplete controlled robot layout')
-    groups = {k: [names.index(n) for n in v] for k, v in semantics['joint_groups'].items()}
+    units = dict(zip(semantics['joint_names'], semantics['joint_units']))
+    arm = semantics['joint_groups']['arm']
+    # ConTrack's own split of the arm into slides and hinges, in arm order. The two group names are
+    # stored in prepared layouts and checkpoints, so they keep their names.
+    groups = {'wrist_translation': [n for n in arm if units[n] == 'm'],
+              'wrist_rotation': [n for n in arm if units[n] == 'rad'],
+              'fingers': semantics['joint_groups']['fingers']}
+    groups = {k: [names.index(n) for n in v] for k, v in groups.items()}
     slots = {}
     for h, side in enumerate(hands):
         for f, finger in enumerate(FINGERS):
